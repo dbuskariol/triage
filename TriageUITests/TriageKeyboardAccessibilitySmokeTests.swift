@@ -67,11 +67,16 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
             "A failed refresh must keep already saved local work."
         )
         // The status banner is one combined accessibility element: message, then its actions.
-        let banner = element(containing: "GitHub search timed out repeatedly. Showing saved work")
-        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        let banner = try XCTUnwrap(
+            waitForMatchingElement(
+                containing: "GitHub search timed out repeatedly. Showing saved work",
+                timeout: 10
+            ),
+            "A failed refresh should show a status banner."
+        )
         XCTAssertTrue(banner.label.hasSuffix("Retry"), "A failed refresh offers Retry.")
         XCTAssertFalse(
-            element(containing: "Authorize on GitHub").exists,
+            app.windows.firstMatch.buttons["Authorize on GitHub"].exists,
             "A refresh failure that isn't single sign-on must not offer browser authorization."
         )
     }
@@ -207,7 +212,7 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
                 "Detail should expose the \(heading) heading."
             )
         }
-        XCTAssertTrue(element(containing: "Deterministic fixture decision: your review is requested.").exists)
+        XCTAssertTrue(staticText(containing: "Deterministic fixture decision: your review is requested.").exists)
         XCTAssertTrue(app.buttons["Open on GitHub"].exists)
 
         // Mark Done (Command-E) changes only Triage's local state.
@@ -311,23 +316,25 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
         let search = app.searchFields["Search work"]
         app.typeKey("f", modifierFlags: .command)
         search.typeText("stauts:failing ")
-        XCTAssertTrue(element(containing: "Did you mean “status:”?").waitForExistence(timeout: 5), "Typos are explained.")
+        XCTAssertTrue(staticText(containing: "Did you mean “status:”?").waitForExistence(timeout: 5), "Typos are explained.")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(workRow(containing: gate).waitForExistence(timeout: 5))
 
         // Not right? → Don't show me work like this → a Hide rule for what Copilot noticed.
         workRow(containing: gate).click()
         XCTAssertTrue(waitForSelection(of: gate))
-        XCTAssertTrue(element(containing: "Copilot noticed").waitForExistence(timeout: 5), "Signals are shown.")
+        XCTAssertNotNil(waitForMatchingElement(containing: "Copilot noticed", timeout: 5), "Signals are shown.")
         let notRight = app.links["Not right?"].exists ? app.links["Not right?"] : app.buttons["Not right?"]
         XCTAssertTrue(notRight.waitForExistence(timeout: 5))
         notRight.click()
-        let hideChoice = element(containing: "Don't show me work like this")
+        let sheet = app.windows.firstMatch.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        let hideChoice = element(containing: "Don't show me work like this", in: sheet)
         XCTAssertTrue(hideChoice.waitForExistence(timeout: 5))
         hideChoice.click()
-        XCTAssertTrue(element(containing: "signal:approval-gate").waitForExistence(timeout: 5), "The editor starts from what Copilot noticed.")
-        XCTAssertTrue(element(containing: "Matches 1 current item").exists, "The editor previews matches.")
-        app.buttons["Create Rule"].click()
+        XCTAssertTrue(element(containing: "signal:approval-gate", in: sheet).waitForExistence(timeout: 5), "The editor starts from what Copilot noticed.")
+        XCTAssertTrue(element(containing: "Matches 1 current item", in: sheet).exists, "The editor previews matches.")
+        sheet.buttons["Create Rule"].click()
         XCTAssertTrue(workRow(containing: gate).waitForNonExistence(timeout: 5), "Hidden work leaves the Inbox.")
         XCTAssertTrue(workRow(containing: title).exists)
 
@@ -424,9 +431,36 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
     }
 
     private func element(containing text: String, in container: XCUIElement? = nil) -> XCUIElement {
-        (container ?? app.windows.firstMatch).descendants(matching: .any)
+        (container ?? app).descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text))
             .firstMatch
+    }
+
+    /// Typed static-text lookup scoped to the main window. Avoids snapshotting
+    /// every `.any` descendant (including menus and outlines) on macOS 26.
+    private func staticText(containing text: String) -> XCUIElement {
+        app.windows.firstMatch.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text))
+            .firstMatch
+    }
+
+    /// Polls fast typed queries (`staticTexts`, `buttons`, `groups`) in the
+    /// main window for combined accessibility elements whose role depends on
+    /// child controls.
+    private func waitForMatchingElement(containing text: String, timeout: TimeInterval) -> XCUIElement? {
+        let window = app.windows.firstMatch
+        let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)
+        let candidates = [
+            window.staticTexts.matching(predicate).firstMatch,
+            window.buttons.matching(predicate).firstMatch,
+            window.groups.matching(predicate).firstMatch,
+        ]
+        let deadline = Date.now.addingTimeInterval(timeout)
+        repeat {
+            if let match = candidates.first(where: \.exists) { return match }
+            RunLoop.current.run(until: Date.now.addingTimeInterval(0.1))
+        } while Date.now < deadline
+        return candidates.first(where: \.exists)
     }
 
     /// The work list (labelled "<section> work"), not the sidebar.
