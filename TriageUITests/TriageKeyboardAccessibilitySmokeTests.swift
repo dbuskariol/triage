@@ -424,7 +424,7 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
     }
 
     private func element(containing text: String, in container: XCUIElement? = nil) -> XCUIElement {
-        (container ?? app).descendants(matching: .any)
+        (container ?? app.windows.firstMatch).descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text))
             .firstMatch
     }
