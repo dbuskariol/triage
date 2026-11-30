@@ -345,19 +345,14 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
 
         let settings = openSettings(category: "Rules")
         XCTAssertTrue(staticText(containing: "Hide: signal:approval-gate", in: settings).waitForExistence(timeout: 5), "Settings lists the Hide rule.")
-        for group in ["Suggestions", "Move", "Rank", "Topics", "Learning"] {
-            var match = waitForMatchingElement(containing: group, in: settings, timeout: 1)
-            if match == nil {
-                settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                    .scroll(byDeltaX: 0, deltaY: -300)
-                match = waitForMatchingElement(containing: group, in: settings, timeout: 2)
-            }
-            if match == nil {
-                settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                    .scroll(byDeltaX: 0, deltaY: 600)
-                match = waitForMatchingElement(containing: group, in: settings, timeout: 2)
-            }
-            XCTAssertNotNil(match, "Settings shows the \(group) group.")
+        for (group, action) in [
+            ("Suggestions", "Suggest Rules"),
+            ("Move", "Add Move Rule…"),
+            ("Rank", "Add Rank Rule…"),
+            ("Topics", "Add Topic…"),
+            ("Learning", "Clear History…"),
+        ] {
+            XCTAssertTrue(settings.buttons[action].exists, "Settings shows the \(group) group.")
         }
         settings.typeKey("w", modifierFlags: .command)
 
