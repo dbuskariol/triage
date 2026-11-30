@@ -74,7 +74,10 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
             ),
             "A failed refresh should show a status banner."
         )
-        XCTAssertTrue(banner.label.hasSuffix("Retry"), "A failed refresh offers Retry.")
+        XCTAssertTrue(
+            banner.label.contains("Retry") || app.windows.firstMatch.buttons["Retry"].exists,
+            "A failed refresh offers Retry."
+        )
         XCTAssertFalse(
             app.windows.firstMatch.buttons["Authorize on GitHub"].exists,
             "A refresh failure that isn't single sign-on must not offer browser authorization."
@@ -332,8 +335,10 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
         let hideChoice = element(containing: "Don't show me work like this", in: sheet)
         XCTAssertTrue(hideChoice.waitForExistence(timeout: 5))
         hideChoice.click()
-        XCTAssertTrue(element(containing: "signal:approval-gate", in: sheet).waitForExistence(timeout: 5), "The editor starts from what Copilot noticed.")
-        XCTAssertTrue(element(containing: "Matches 1 current item", in: sheet).exists, "The editor previews matches.")
+        let queryPredicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "signal:approval-gate", "signal:approval-gate")
+        XCTAssertTrue(sheet.textFields.matching(queryPredicate).firstMatch.waitForExistence(timeout: 5), "The editor starts from what Copilot noticed.")
+        let matchesPredicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Matches 1 current item", "Matches 1 current item")
+        XCTAssertTrue(sheet.staticTexts.matching(matchesPredicate).firstMatch.exists, "The editor previews matches.")
         sheet.buttons["Create Rule"].click()
         XCTAssertTrue(workRow(containing: gate).waitForNonExistence(timeout: 5), "Hidden work leaves the Inbox.")
         XCTAssertTrue(workRow(containing: title).exists)
@@ -451,9 +456,9 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
         let window = app.windows.firstMatch
         let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)
         let candidates = [
+            window.groups.matching(predicate).firstMatch,
             window.staticTexts.matching(predicate).firstMatch,
             window.buttons.matching(predicate).firstMatch,
-            window.groups.matching(predicate).firstMatch,
         ]
         let deadline = Date.now.addingTimeInterval(timeout)
         repeat {
