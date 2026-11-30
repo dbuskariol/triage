@@ -346,12 +346,18 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
         let settings = openSettings(category: "Rules")
         XCTAssertTrue(staticText(containing: "Hide: signal:approval-gate", in: settings).waitForExistence(timeout: 5), "Settings lists the Hide rule.")
         for group in ["Suggestions", "Move", "Rank", "Topics", "Learning"] {
-            let label = staticText(containing: group, in: settings)
-            for _ in 0..<4 where !label.exists {
+            var match = waitForMatchingElement(containing: group, in: settings, timeout: 1)
+            if match == nil {
                 settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                    .scroll(byDeltaX: 0, deltaY: -600)
+                    .scroll(byDeltaX: 0, deltaY: -300)
+                match = waitForMatchingElement(containing: group, in: settings, timeout: 2)
             }
-            XCTAssertTrue(label.waitForExistence(timeout: 3), "Settings shows the \(group) group.")
+            if match == nil {
+                settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .scroll(byDeltaX: 0, deltaY: 600)
+                match = waitForMatchingElement(containing: group, in: settings, timeout: 2)
+            }
+            XCTAssertNotNil(match, "Settings shows the \(group) group.")
         }
         settings.typeKey("w", modifierFlags: .command)
 
@@ -450,16 +456,19 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
             .firstMatch
     }
 
-    /// Polls fast typed queries (`staticTexts`, `buttons`, `groups`) in the
-    /// main window for combined accessibility elements whose role depends on
-    /// child controls.
-    private func waitForMatchingElement(containing text: String, timeout: TimeInterval) -> XCUIElement? {
-        let window = app.windows.firstMatch
+    /// Polls fast typed queries (`groups`, `staticTexts`, `buttons`) in a window
+    /// or container for section headers and combined accessibility elements.
+    private func waitForMatchingElement(
+        containing text: String,
+        in container: XCUIElement? = nil,
+        timeout: TimeInterval
+    ) -> XCUIElement? {
+        let root = container ?? app.windows.firstMatch
         let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)
         let candidates = [
-            window.groups.matching(predicate).firstMatch,
-            window.staticTexts.matching(predicate).firstMatch,
-            window.buttons.matching(predicate).firstMatch,
+            root.groups.matching(predicate).firstMatch,
+            root.staticTexts.matching(predicate).firstMatch,
+            root.buttons.matching(predicate).firstMatch,
         ]
         let deadline = Date.now.addingTimeInterval(timeout)
         repeat {
