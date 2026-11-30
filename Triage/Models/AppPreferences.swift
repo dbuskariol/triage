@@ -1,7 +1,10 @@
 import Foundation
+import Observation
 import ServiceManagement
 
 enum TriagePreferenceKeys {
+    static let selectedAccountID = "workspace.selected-account-id"
+    static let selectedOrganizationID = "workspace.selected-organization-id"
     static let lastSuggestionHint = "rules.last-suggestion-hint"
     static let lastSuggestionHintKey = "rules.last-suggestion-hint-key"
     static let showMenuBarExtra = "interface.show-menu-bar-extra"
@@ -44,21 +47,22 @@ extension UserDefaults {
 }
 
 @MainActor
-final class AppPreferences: ObservableObject {
-    @Published var showMenuBarExtra: Bool {
+@Observable
+final class AppPreferences {
+    var showMenuBarExtra: Bool {
         didSet { defaults.set(showMenuBarExtra, forKey: TriagePreferenceKeys.showMenuBarExtra) }
     }
     /// Minutes between automatic refreshes; `0` means manual only.
-    @Published var refreshIntervalMinutes: Int {
+    var refreshIntervalMinutes: Int {
         didSet { defaults.set(refreshIntervalMinutes, forKey: TriagePreferenceKeys.refreshIntervalMinutes) }
     }
-    @Published var refreshWhenActive: Bool {
+    var refreshWhenActive: Bool {
         didSet { defaults.set(refreshWhenActive, forKey: TriagePreferenceKeys.refreshWhenActive) }
     }
-    @Published private(set) var launchAtLoginEnabled = false
-    @Published private(set) var launchAtLoginError: String?
+    private(set) var launchAtLoginEnabled = false
+    private(set) var launchAtLoginError: String?
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .triage) {
         self.defaults = defaults
@@ -106,6 +110,11 @@ extension AppPreferences {
         case 60: "Every hour"
         default: "Every \(minutes) minutes"
         }
+    }
+
+    nonisolated static func formattedHour(_ hour: Int, calendar: Calendar = .current) -> String {
+        calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)?
+            .formatted(date: .omitted, time: .shortened) ?? "\(hour):00"
     }
 }
 

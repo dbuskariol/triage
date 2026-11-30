@@ -194,7 +194,7 @@ private struct NativeSearchField: NSViewRepresentable {
         if field.stringValue != text { field.stringValue = text }
         if context.coordinator.lastFocusRequest != focusRequest {
             context.coordinator.lastFocusRequest = focusRequest
-            DispatchQueue.main.async { field.window?.makeFirstResponder(field) }
+            Task { @MainActor in field.window?.makeFirstResponder(field) }
         }
     }
 
@@ -207,16 +207,21 @@ private struct NativeSearchField: NSViewRepresentable {
 
         /// Any click elsewhere in the window ends editing (like Mail and
         /// Finder). The click itself still reaches whatever was clicked.
+        @MainActor
         func watchClicksOutside(_ field: NSSearchField) {
             clickMonitor = NSEvent.addLocalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
             ) { [weak field] event in
-                guard let field, let window = field.window, event.window === window,
-                      field.currentEditor() != nil
-                else { return event }
-                let point = field.convert(event.locationInWindow, from: nil)
-                if !field.bounds.contains(point) {
-                    window.makeFirstResponder(nil)
+                let windowNumber = event.windowNumber
+                let location = event.locationInWindow
+                MainActor.assumeIsolated {
+                    guard let field, let window = field.window, window.windowNumber == windowNumber,
+                          field.currentEditor() != nil
+                    else { return }
+                    let point = field.convert(location, from: nil)
+                    if !field.bounds.contains(point) {
+                        window.makeFirstResponder(nil)
+                    }
                 }
                 return event
             }

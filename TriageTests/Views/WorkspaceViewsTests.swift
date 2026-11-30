@@ -66,6 +66,38 @@ struct WorkspaceViewsTests {
                 == [.checksFailing, .changesRequested, .conflicts, .draft]
         )
     }
+
+    @Test func runtimeDownloadPercentageClampsAndIgnoresUnknownTotal() {
+        #expect(CopilotRuntimeStatus.downloading(receivedBytes: 25, expectedBytes: 100).downloadPercentage == 25)
+        #expect(CopilotRuntimeStatus.downloading(receivedBytes: 150, expectedBytes: 100).downloadPercentage == 100)
+        #expect(CopilotRuntimeStatus.downloading(receivedBytes: 25, expectedBytes: 0).downloadPercentage == nil)
+        #expect(CopilotRuntimeStatus.downloading(receivedBytes: 25, expectedBytes: nil).downloadPercentage == nil)
+        #expect(CopilotRuntimeStatus.ready.downloadPercentage == nil)
+    }
+
+    @MainActor
+    @Test func navigationAndDeletionPurgerPersistAndClearAccountDefaults() {
+        let suiteName = "WorkspaceViewsTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let navigation = AppNavigationModel(defaults: defaults)
+        navigation.openSettings(.rules)
+        #expect(AppNavigationModel(defaults: defaults).settingsCategory == .rules)
+
+        let accountA = AccountID(rawValue: "account-a")!
+        let accountB = AccountID(rawValue: "account-b")!
+        defaults.set(accountA.rawValue, forKey: TriagePreferenceKeys.selectedAccountID)
+        defaults.set("org-1", forKey: TriagePreferenceKeys.selectedOrganizationID)
+
+        AccountDeletionRecoveryStatePurger.purgeSelectedAccountAndOrganization(for: accountB, defaults: defaults)
+        #expect(defaults.string(forKey: TriagePreferenceKeys.selectedAccountID) == accountA.rawValue)
+        #expect(defaults.string(forKey: TriagePreferenceKeys.selectedOrganizationID) == "org-1")
+
+        AccountDeletionRecoveryStatePurger.purgeSelectedAccountAndOrganization(for: accountA, defaults: defaults)
+        #expect(defaults.string(forKey: TriagePreferenceKeys.selectedAccountID) == nil)
+        #expect(defaults.string(forKey: TriagePreferenceKeys.selectedOrganizationID) == nil)
+    }
 }
 
 struct WorkspaceSortTests {

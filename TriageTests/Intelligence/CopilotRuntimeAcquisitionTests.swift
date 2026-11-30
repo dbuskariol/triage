@@ -688,7 +688,7 @@ private final class BlockingInstallFiles: CopilotRuntimeFileManaging, @unchecked
     func allowInstallToFinish() { allowInstall.signal() }
 }
 
-private final class SuspendedRuntimeDownloadURLProtocol: URLProtocol, @unchecked Sendable {
+private final class SuspendedRuntimeDownloadURLProtocol: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var startHandler: (() -> Void)?
 

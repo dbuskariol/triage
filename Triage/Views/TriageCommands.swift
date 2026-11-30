@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct TriageWorkspaceCommands: Commands {
-    @ObservedObject private var appModel: TriageAppModel
+    private let appModel: TriageAppModel
 
     init(appModel: TriageAppModel) {
-        _appModel = ObservedObject(wrappedValue: appModel)
+        self.appModel = appModel
     }
 
     var body: some Commands {
@@ -64,17 +64,21 @@ struct TriageWorkspaceCommands: Commands {
 
         CommandMenu("Item") {
             let selected = appModel.selectedEntries
-            Button("Mark Done") { appModel.markDone(selected) }
-                .keyboardShortcut("e", modifiers: .command)
-                .disabled(selected.isEmpty)
+            let setAsideIDs = appModel.presentation.setAsideIDs
+            let allSetAside = !selected.isEmpty && selected.allSatisfy { setAsideIDs.contains($0.id) }
+            Button(allSetAside ? "Restore" : "Mark Done") {
+                allSetAside ? appModel.restore(selected) : appModel.markDone(selected)
+            }
+            .keyboardShortcut("e", modifiers: .command)
+            .disabled(selected.isEmpty)
 
             Button("Snooze Until Tomorrow") { appModel.snooze(selected, until: SnoozeOption.tomorrow.date()) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
-                .disabled(selected.isEmpty)
+                .disabled(selected.isEmpty || allSetAside)
 
             Button("Mute Until I'm Mentioned") { appModel.mute(selected) }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
-                .disabled(selected.isEmpty)
+                .disabled(selected.isEmpty || allSetAside)
 
             let anyUnread = selected.contains(where: \.isUnread)
             Button(anyUnread || selected.isEmpty ? "Mark as Read" : "Mark as Unread") { appModel.setRead(selected, anyUnread) }

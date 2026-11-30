@@ -95,15 +95,12 @@ struct PrivacySettingsSections: View {
         .padding(.vertical, 2)
     }
 
-    private static func directorySize(_ url: URL) async -> Int64 {
-        await Task.detached(priority: .utility) { synchronousSize(url) }.value
-    }
-
-    nonisolated private static func synchronousSize(_ url: URL) -> Int64 {
+    nonisolated private static func directorySize(_ url: URL) async -> Int64 {
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
         guard let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys) else { return 0 }
         var total: Int64 = 0
         while let file = files.nextObject() as? URL {
+            if Task.isCancelled { return total }
             let values = try? file.resourceValues(forKeys: Set(keys))
             if values?.isRegularFile == true { total += Int64(values?.totalFileAllocatedSize ?? 0) }
         }

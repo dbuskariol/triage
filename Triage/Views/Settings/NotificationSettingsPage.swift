@@ -4,7 +4,7 @@ import UserNotifications
 
 /// Settings ▸ Notifications: what Triage tells you about, quiet hours, and the Dock badge.
 struct NotificationSettingsPage: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
     @AppStorage(TriagePreferenceKeys.notifyNeedsAction) private var notifyNeedsAction = true
     @AppStorage(TriagePreferenceKeys.notifyFollowUps) private var notifyFollowUps = true
     @AppStorage(TriagePreferenceKeys.quietHoursEnabled) private var quietHoursEnabled = false
@@ -64,12 +64,14 @@ struct NotificationSettingsPage: View {
         .task {
             authorization = await NotificationPermission.status()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { authorization = await NotificationPermission.status() }
+        }
     }
 
     private var hourOptions: some View {
         ForEach(0..<24, id: \.self) { hour in
-            Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now)?
-                .formatted(date: .omitted, time: .shortened) ?? "\(hour):00").tag(hour)
+            Text(AppPreferences.formattedHour(hour)).tag(hour)
         }
     }
 }

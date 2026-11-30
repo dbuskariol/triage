@@ -25,7 +25,8 @@ struct TriageDetailView: View {
     }
 
     private func content(_ entry: TriageEntry) -> some View {
-        ScrollView {
+        let related = WorkInsights.relatedEntries(allEntries)[entry.id] ?? []
+        return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 DetailHeader(item: entry.item)
                 DetailActionBar(entry: entry, actions: actions)
@@ -35,12 +36,12 @@ struct TriageDetailView: View {
                     HStack(alignment: .top, spacing: 28) {
                         primaryColumn(entry)
                             .frame(minWidth: 460, idealWidth: 460, maxWidth: .infinity, alignment: .leading)
-                        secondaryColumn(entry, tileColumns: 1)
+                        secondaryColumn(entry, related: related, tileColumns: 1)
                             .frame(width: 280, alignment: .leading)
                     }
                     VStack(alignment: .leading, spacing: 20) {
-                        RecommendationCard(entry: entry, allEntries: allEntries, actions: actions)
-                        secondaryColumn(entry, tileColumns: nil)
+                        RecommendationCard(entry: entry, actions: actions)
+                        secondaryColumn(entry, related: related, tileColumns: nil)
                         DescriptionSection(text: entry.item.body)
                         ActivitySection(activity: entry.item.recentActivity)
                     }
@@ -69,19 +70,19 @@ struct TriageDetailView: View {
 extension TriageDetailView {
     private func primaryColumn(_ entry: TriageEntry) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            RecommendationCard(entry: entry, allEntries: allEntries, actions: actions)
+            RecommendationCard(entry: entry, actions: actions)
             DescriptionSection(text: entry.item.body)
             ActivitySection(activity: entry.item.recentActivity)
         }
     }
 
-    private func secondaryColumn(_ entry: TriageEntry, tileColumns: Int?) -> some View {
+    private func secondaryColumn(_ entry: TriageEntry, related: [TriageEntry], tileColumns: Int?) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             if let facts = entry.item.pullRequest {
                 PullRequestStatusGrid(facts: facts, columns: tileColumns)
             }
             PeopleSection(item: entry.item, isCompact: tileColumns != nil)
-            RelatedSection(related: WorkInsights.relatedEntries(allEntries)[entry.id] ?? [], actions: actions)
+            RelatedSection(related: related, actions: actions)
         }
     }
 }
@@ -273,7 +274,6 @@ private struct DetailActionBar: View {
 
 private struct RecommendationCard: View {
     let entry: TriageEntry
-    let allEntries: [TriageEntry]
     let actions: any WorkspaceActions
 
     var body: some View {
@@ -385,36 +385,40 @@ private struct RecommendationCard: View {
         let noticed = (decision.signals ?? []).compactMap { TriageSignal(rawValue: $0)?.title }
             + (decision.topics ?? []).map { "#\($0)" }
         if !entry.appliedRules.isEmpty || decision.instructionNote != nil || !noticed.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                if !noticed.isEmpty {
-                    Label {
-                        Text("Copilot noticed: \(noticed.joined(separator: " · "))").foregroundStyle(.secondary)
-                    } icon: {
-                        Image(systemName: "sparkles").foregroundStyle(tint)
+            Button {
+                actions.openRulesSettings()
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if !noticed.isEmpty {
+                        Label {
+                            Text("Copilot noticed: \(noticed.joined(separator: " · "))").foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: "sparkles").foregroundStyle(tint)
+                        }
+                        .accessibilityLabel("Copilot noticed \(noticed.joined(separator: ", "))")
                     }
-                    .accessibilityLabel("Copilot noticed \(noticed.joined(separator: ", "))")
-                }
-                if !entry.appliedRules.isEmpty {
-                    Label {
-                        Text("Your rule\(entry.appliedRules.count == 1 ? "" : "s"): ").foregroundStyle(.secondary)
-                            + Text(entry.appliedRules.joined(separator: ", ")).fontWeight(.medium)
-                    } icon: {
-                        Image(systemName: "line.3.horizontal.decrease.circle.fill").foregroundStyle(tint)
+                    if !entry.appliedRules.isEmpty {
+                        Label {
+                            Text("\(Text("Your rule\(entry.appliedRules.count == 1 ? "" : "s"): ").foregroundStyle(.secondary))\(Text(entry.appliedRules.joined(separator: ", ")).fontWeight(.medium))")
+                        } icon: {
+                            Image(systemName: "line.3.horizontal.decrease.circle.fill").foregroundStyle(tint)
+                        }
+                    }
+                    if let note = decision.instructionNote {
+                        Label {
+                            Text("\(Text("Your instructions: ").foregroundStyle(.secondary))\(note)")
+                        } icon: {
+                            Image(systemName: "text.quote").foregroundStyle(tint)
+                        }
                     }
                 }
-                if let note = decision.instructionNote {
-                    Label {
-                        Text("Your instructions: ").foregroundStyle(.secondary) + Text(note)
-                    } icon: {
-                        Image(systemName: "text.quote").foregroundStyle(tint)
-                    }
-                }
+                .font(.callout)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .font(.callout)
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .onTapGesture { actions.openRulesSettings() }
+            .buttonStyle(.plain)
             .help("Manage rules in Settings")
         }
     }

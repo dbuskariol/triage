@@ -3,7 +3,7 @@ import SwiftUI
 /// Settings ▸ Rules: hard rules (always applied) and free-text instructions
 /// for Copilot, for the selected organization.
 struct RulesSettingsView: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
 
     @State private var instructions = ""
     @State private var editingRule: RuleDraft?
@@ -154,7 +154,7 @@ struct RulesSettingsView: View {
         }
         if let error = appModel.rulesError {
             Section {
-                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                ErrorText(message: error)
             }
         }
     }
