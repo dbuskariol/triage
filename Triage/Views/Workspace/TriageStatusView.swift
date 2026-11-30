@@ -67,7 +67,7 @@ struct TriageStatusView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

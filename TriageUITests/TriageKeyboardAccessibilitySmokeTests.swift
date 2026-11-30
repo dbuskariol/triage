@@ -66,16 +66,12 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
             workRow(containing: "Fixture Acme keyboard accessibility smoke").waitForExistence(timeout: 10),
             "A failed refresh must keep already saved local work."
         )
-        // The status banner is one combined accessibility element: message, then its actions.
-        let banner = try XCTUnwrap(
-            waitForMatchingElement(
-                containing: "GitHub search timed out repeatedly. Showing saved work",
-                timeout: 10
-            ),
+        XCTAssertTrue(
+            staticText(containing: "GitHub search timed out repeatedly. Showing saved work").waitForExistence(timeout: 10),
             "A failed refresh should show a status banner."
         )
         XCTAssertTrue(
-            banner.label.contains("Retry") || app.windows.firstMatch.buttons["Retry"].exists,
+            app.windows.firstMatch.buttons["Retry"].exists,
             "A failed refresh offers Retry."
         )
         XCTAssertFalse(
@@ -348,9 +344,9 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
         XCTAssertTrue(workRow(containing: gate).waitForExistence(timeout: 5), "Hidden work is listed with its rule.")
 
         let settings = openSettings(category: "Rules")
-        XCTAssertTrue(element(containing: "Hide: signal:approval-gate", in: settings).waitForExistence(timeout: 5), "Settings lists the Hide rule.")
+        XCTAssertTrue(staticText(containing: "Hide: signal:approval-gate", in: settings).waitForExistence(timeout: 5), "Settings lists the Hide rule.")
         for group in ["Suggestions", "Move", "Rank", "Topics", "Learning"] {
-            XCTAssertTrue(element(containing: group, in: settings).exists, "Settings shows the \(group) group.")
+            XCTAssertTrue(staticText(containing: group, in: settings).exists, "Settings shows the \(group) group.")
         }
         settings.typeKey("w", modifierFlags: .command)
 
@@ -441,10 +437,10 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
             .firstMatch
     }
 
-    /// Typed static-text lookup scoped to the main window. Avoids snapshotting
+    /// Typed static-text lookup scoped to a window or sheet. Avoids snapshotting
     /// every `.any` descendant (including menus and outlines) on macOS 26.
-    private func staticText(containing text: String) -> XCUIElement {
-        app.windows.firstMatch.staticTexts
+    private func staticText(containing text: String, in container: XCUIElement? = nil) -> XCUIElement {
+        (container ?? app.windows.firstMatch).staticTexts
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text))
             .firstMatch
     }
