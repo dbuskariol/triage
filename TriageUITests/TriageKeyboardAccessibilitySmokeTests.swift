@@ -347,8 +347,9 @@ final class TriageKeyboardAccessibilitySmokeTests: XCTestCase {
         XCTAssertTrue(staticText(containing: "Hide: signal:approval-gate", in: settings).waitForExistence(timeout: 5), "Settings lists the Hide rule.")
         for group in ["Suggestions", "Move", "Rank", "Topics", "Learning"] {
             let label = staticText(containing: group, in: settings)
-            for _ in 0..<3 where !label.exists {
-                settings.scrollViews.firstMatch.swipeUp()
+            for _ in 0..<4 where !label.exists {
+                settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .scroll(byDeltaX: 0, deltaY: -600)
             }
             XCTAssertTrue(label.waitForExistence(timeout: 3), "Settings shows the \(group) group.")
         }
