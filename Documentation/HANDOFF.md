@@ -19,8 +19,9 @@ An AI-first GitHub triage app for one person in one organization at a time: GitH
 ## Working on it
 
 ```sh
-xcodegen generate
-scripts/verify-ci.sh
+make build
+make test
+make verify
 ```
 
 After UI changes, exercise the built app with the keyboard, VoiceOver, light and dark appearance, resizing, and the menu bar. Watch behavior with `log stream --predicate 'subsystem == "com.triage.mac"'`.

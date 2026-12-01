@@ -1,6 +1,6 @@
 # Filtering and Prioritization v2 — Design
 
-Status: approved for the next release. Built in ordered milestones on one branch; each milestone passes `scripts/verify-ci.sh` before the next starts.
+Status: approved for the next release. Built in ordered milestones on one branch; each milestone passes `make verify` before the next starts.
 
 ## 1. Why
 
