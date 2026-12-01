@@ -1,47 +1,42 @@
 # Releasing Triage
 
-Triage ships outside the Mac App Store as a universal, hardened, Developer ID-signed and notarized app. Sparkle verifies both the signed appcast and EdDSA-signed update archive before extraction.
+Triage ships outside the Mac App Store as a universal (`arm64` + `x86_64`), hardened, Developer ID-signed and notarized app. Sparkle 2 verifies both the signed `appcast.xml` and EdDSA-signed update archive before extraction.
 
-`scripts/release.sh` is the single release entry point. Local and GitHub releases use the same fail-closed validators.
+CI and release signing, notarization, DMG packaging, Sparkle appcast generation, and GitHub Release publication are handled by the shared reusable workflows in [`dbuskariol/macos-release-kit`](https://github.com/dbuskariol/macos-release-kit).
 
-## Local rehearsal
+## Pre-release verification
 
-The initial Sparkle private key is stored outside the repository at:
+Before cutting a release:
 
-```text
-~/Library/Application Support/Triage/Release/sparkle-private-key
-```
-
-Back it up in an approved secret manager before the first release. Never commit it.
-
-After updating the version, build number, and release notes, commit the source and run:
+1. Update `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` (for both `Triage` and `TriageCopilotXPC`) and regenerate `Triage.xcodeproj` with `make generate`.
+2. Update `Documentation/RELEASE_NOTES.md`.
+3. Run the local verification gate:
 
 ```sh
-TRIAGE_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
-TRIAGE_DEVELOPMENT_TEAM="TEAMID" \
-TRIAGE_SPARKLE_PRIVATE_KEY_FILE="$HOME/Library/Application Support/Triage/Release/sparkle-private-key" \
-scripts/release.sh prepare
+make verify
 ```
 
-This builds and verifies the complete artifact graph without contacting Apple's notarization service or publishing a release.
+## Cutting a release
 
-## Final release
-
-Create and check out the exact `v<MARKETING_VERSION>` tag only after CI and signed-app acceptance are green:
+Commit the version bump and release notes on `main`, wait for CI to pass, then tag and push:
 
 ```sh
-TRIAGE_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
-TRIAGE_DEVELOPMENT_TEAM="TEAMID" \
-TRIAGE_NOTARY_KEYCHAIN_PROFILE="Triage Notary" \
-TRIAGE_SPARKLE_PRIVATE_KEY_FILE="$HOME/Library/Application Support/Triage/Release/sparkle-private-key" \
-scripts/release.sh finalize
+git tag v<MARKETING_VERSION>
+git push origin v<MARKETING_VERSION>
 ```
 
-The final flow notarizes and staples the app and DMG, verifies Gatekeeper and Sparkle signatures, and produces ZIP, DMG, appcast, release notes, checksums, manifest, dSYM, and notarization evidence under `dist/`.
+Pushing a `v*` tag triggers `.github/workflows/release.yml`, which calls `dbuskariol/macos-release-kit/.github/workflows/release-macos.yml@main`. The workflow:
 
-## GitHub Actions
+- Imports the Developer ID certificate into an ephemeral keychain.
+- Builds and archives a signed universal Release `.app` with Hardened Runtime and secure timestamp.
+- Notarizes and staples both the `.app` and compressed `.dmg` via `notarytool`.
+- Packages the Sparkle 2 `.zip` update archive and signs `appcast.xml`.
+- Writes `SHA256SUMS` and `release.json`, uploads dSYMs and notarization logs as workflow artifacts, and publishes the GitHub Release.
+- Destroys all temporary signing and notarization credentials.
 
-Release automation is fail-closed behind `TRIAGE_RELEASE_AUTOMATION_ENABLED=true` and requires the protected `release` environment plus:
+## Required GitHub secrets (`release` environment)
+
+Configure these secrets in the protected `release` GitHub Actions environment:
 
 - `DEVELOPER_ID_P12_BASE64`
 - `DEVELOPER_ID_P12_PASSWORD`
@@ -50,3 +45,5 @@ Release automation is fail-closed behind `TRIAGE_RELEASE_AUTOMATION_ENABLED=true
 - `APP_STORE_CONNECT_KEY_ID`
 - `APP_STORE_CONNECT_ISSUER_ID`
 - `SPARKLE_PRIVATE_KEY_BASE64`
+
+Never commit signing keys, certificates, notarization credentials, or Sparkle private keys.

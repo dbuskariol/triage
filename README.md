@@ -214,12 +214,13 @@ Triage shows each token's expiration in **Settings ▸ Accounts**, warns you a w
 Requires Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and a Rust toolchain (for the Copilot helper).
 
 ```sh
-xcodegen generate          # regenerate the project after adding or removing files
-open Triage.xcodeproj
-scripts/verify-ci.sh       # the full CI gate: build, Swift and Rust tests, packaging checks
+make build    # regenerate project.yml (if present) and build Debug for host arch
+make test     # run the Xcode test suite (no signing required)
+make run      # build and open the Debug app
+make verify   # run tests, git diff --check, and an unsigned universal Release build
 ```
 
-`swift test` runs the Swift tests from the command line via `Package.swift`, which mirrors the app target. The Xcode project is the shipping definition.
+`swift test` runs the Swift unit tests from the command line via `Package.swift`, which mirrors the app target. The Xcode project (`project.yml` → `Triage.xcodeproj`) is the shipping definition.
 
 ### Project layout
 
@@ -231,7 +232,7 @@ scripts/verify-ci.sh       # the full CI gate: build, Swift and Rust tests, pack
 | `Triage/CopilotXPC`, `TriageCopilotXPC`, `TriageCopilotHelper` | The sandboxed Copilot boundary (Swift XPC service and Rust helper) |
 | `Triage/Database`, `Triage/GitHub`, `Triage/Authentication` | Vaults and schema, GitHub clients, account connection |
 | `TriageTests`, `TriageUITests` | Unit and UI tests |
-| `scripts`, `.github/workflows` | Verification and fail-closed release automation |
+| `Makefile`, `scripts`, `.github/workflows` | Standardized local dev commands, app-specific build/check helpers, and `macos-release-kit` CI/release workflows |
 
 ## Documentation
 

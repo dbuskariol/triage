@@ -46,8 +46,9 @@ Preserve these baseline invariants:
 - `Package.swift`: command-line compilation and test mirror.
 - `Configuration`: bundle metadata.
 - `Documentation`: architecture, handoff, performance, release notes, and release operations.
-- `scripts`: verification and fail-closed release automation.
-- `.github/workflows`: Apple silicon and Intel CI plus guarded release automation.
+- `scripts`: app-specific build and verification helpers (Copilot Rust helper build, vendored GRDB/SQLCipher verification, XPC SwiftPM mirror check, GitHub API schema check, performance benchmarks).
+- `.github/workflows`: thin callers to `dbuskariol/macos-release-kit` for CI and tag-driven releases.
+- `Makefile`: standardized local dev entrypoint (`make build`, `make test`, `make run`, `make verify`, `make clean`).
 
 ## Working in the checkout
 
@@ -69,11 +70,13 @@ Preserve these baseline invariants:
 Run:
 
 ```sh
-scripts/verify-ci.sh
+make verify
 ```
+
+This regenerates the Xcode project if needed, runs the Debug test suite, checks `git diff --check`, and builds an unsigned universal (`arm64` + `x86_64`) Release app. Use `make build`, `make test`, and `make run` for day-to-day development.
 
 For UI changes, also exercise the built app with keyboard, pointer, VoiceOver semantics, resizing, light/dark appearance, and the menu bar.
 
 ## Release safety
 
-`scripts/release.sh prepare` is a non-publishing rehearsal. `scripts/release.sh finalize` contacts Apple and requires the exact clean `v<version>` tag. Do not finalize, tag, push, publish, enable release automation, or rotate credentials without explicit user approval.
+Releases are tag-driven (`v<MARKETING_VERSION>`) through `dbuskariol/macos-release-kit` in GitHub Actions (`.github/workflows/release.yml`). Do not tag, push, publish, or rotate release credentials without explicit user approval.
