@@ -16,8 +16,8 @@ enum AppStartupPresentation: Equatable {
 }
 
 struct RootView: View {
-    @EnvironmentObject private var appModel: TriageAppModel
-    @EnvironmentObject private var navigation: AppNavigationModel
+    @Environment(TriageAppModel.self) private var appModel
+    @Environment(AppNavigationModel.self) private var navigation
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @AppStorage(TriagePreferenceKeys.onboardingCompleted) private var hasCompletedOnboarding = false
@@ -60,10 +60,11 @@ struct RootView: View {
 /// The main window: the sidebar, then either a full-width dashboard
 /// (Briefing, Weekly Review) or a list beside the selected item's details.
 private struct WorkspaceView: View {
-    @EnvironmentObject private var appModel: TriageAppModel
-    @EnvironmentObject private var preferences: AppPreferences
+    @Environment(TriageAppModel.self) private var appModel
+    @Environment(AppPreferences.self) private var preferences
 
     var body: some View {
+        @Bindable var appModel = appModel
         NavigationSplitView {
             WorkspaceSidebarView(
                 presentation: appModel.presentation,
@@ -132,10 +133,11 @@ private struct WorkspaceView: View {
 
 /// A list section or saved search beside the selected item's details.
 private struct WorkspaceListAndDetail: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
     @State private var now = Date.now
 
     var body: some View {
+        @Bindable var appModel = appModel
         ListDetailSplitView {
             TriageListView(
                 presentation: appModel.presentation,
@@ -183,7 +185,7 @@ private struct WorkspaceListAndDetail: View {
 
 /// Account and organization pickers shown at the top of the sidebar.
 private struct WorkspacePickers: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
 
     var body: some View {
         if appModel.accounts.count > 1 {

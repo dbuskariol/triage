@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Sparkle
 
 enum AppUpdateCheckInterval: TimeInterval, CaseIterable, Identifiable {
@@ -10,30 +11,26 @@ enum AppUpdateCheckInterval: TimeInterval, CaseIterable, Identifiable {
 }
 
 @MainActor
-final class SoftwareUpdateController: ObservableObject {
-    private let updaterController: SPUStandardUpdaterController
+@Observable
+final class SoftwareUpdateController {
+    @ObservationIgnored private let updaterController: SPUStandardUpdaterController
+    private(set) var automaticallyChecksForUpdates: Bool
+    private(set) var automaticallyDownloadsUpdates: Bool
+    private(set) var updateCheckInterval: AppUpdateCheckInterval
 
     /// Fixture launches construct the controller only to satisfy the shared
     /// SwiftUI environment; they must not start Sparkle's updater or its
     /// automatic update schedule.
     init(startingUpdater: Bool = true) {
-        updaterController = SPUStandardUpdaterController(
+        let controller = SPUStandardUpdaterController(
             startingUpdater: startingUpdater,
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
-    }
-
-    var automaticallyChecksForUpdates: Bool {
-        updaterController.updater.automaticallyChecksForUpdates
-    }
-
-    var automaticallyDownloadsUpdates: Bool {
-        updaterController.updater.automaticallyDownloadsUpdates
-    }
-
-    var updateCheckInterval: AppUpdateCheckInterval {
-        AppUpdateCheckInterval(rawValue: updaterController.updater.updateCheckInterval) ?? .daily
+        updaterController = controller
+        automaticallyChecksForUpdates = controller.updater.automaticallyChecksForUpdates
+        automaticallyDownloadsUpdates = controller.updater.automaticallyDownloadsUpdates
+        updateCheckInterval = AppUpdateCheckInterval(rawValue: controller.updater.updateCheckInterval) ?? .daily
     }
 
     var canCheckForUpdates: Bool { updaterController.updater.canCheckForUpdates }
@@ -42,17 +39,17 @@ final class SoftwareUpdateController: ObservableObject {
 
     func setAutomaticallyChecksForUpdates(_ enabled: Bool) {
         updaterController.updater.automaticallyChecksForUpdates = enabled
-        objectWillChange.send()
+        automaticallyChecksForUpdates = enabled
     }
 
     func setAutomaticallyDownloadsUpdates(_ enabled: Bool) {
         updaterController.updater.automaticallyDownloadsUpdates = enabled
-        objectWillChange.send()
+        automaticallyDownloadsUpdates = enabled
     }
 
     func setUpdateCheckInterval(_ interval: AppUpdateCheckInterval) {
         updaterController.updater.updateCheckInterval = interval.rawValue
-        objectWillChange.send()
+        updateCheckInterval = interval
     }
 
     func checkForUpdates() {

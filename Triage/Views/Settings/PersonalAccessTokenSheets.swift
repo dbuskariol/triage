@@ -66,7 +66,7 @@ struct TokenSourcesSection: View {
 
 /// Connects a GitHub account with a personal access token.
 struct PersonalAccessTokenSheet: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
     @State private var token = ""
     @State private var resourceOwnerOrganization = ""
@@ -124,7 +124,7 @@ struct PersonalAccessTokenSheet: View {
 /// organizations, rules, and local data.
 struct ReplaceTokenSheet: View {
     let account: GitHubAccount
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
     @State private var token = ""
     @State private var hasSubmitted = false

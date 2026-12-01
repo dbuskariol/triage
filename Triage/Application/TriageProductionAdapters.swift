@@ -8,9 +8,7 @@ struct TriageProductionComposition: Sendable {
     let applicationSupportDirectory: URL
     let cachesDirectory: URL
 
-    func dependencies(
-        purgeAccountNavigationState: @escaping AccountNavigationStatePurging = { _ in }
-    ) -> TriageApplicationDependencies {
+    func dependencies() -> TriageApplicationDependencies {
         let copilotRuntimeAuthorization = CopilotRuntimeAuthenticationService(
             applicationSupportDirectory: applicationSupportDirectory,
             secretStore: secretStore
@@ -32,9 +30,7 @@ struct TriageProductionComposition: Sendable {
                 applicationSupportDirectory: applicationSupportDirectory,
                 cachesDirectory: cachesDirectory,
                 copilotRuntimeAuthorization: copilotRuntimeAuthorization,
-                deletionRecoveryStatePurger: AccountDeletionRecoveryStatePurger(
-                    purgeAccountNavigationState: purgeAccountNavigationState
-                )
+                deletionRecoveryStatePurger: AccountDeletionRecoveryStatePurger()
             ),
             copilotRuntimeAuthorization: copilotRuntimeAuthorization,
             consent: { scope in

@@ -7,8 +7,8 @@ import UserNotifications
 /// after the organization is optional and can be changed in Settings. Also
 /// available later from Help ▸ Setup Assistant.
 struct OnboardingFlowView: View {
-    @EnvironmentObject private var appModel: TriageAppModel
-    @EnvironmentObject private var preferences: AppPreferences
+    @Environment(TriageAppModel.self) private var appModel
+    @Environment(AppPreferences.self) private var preferences
 
     let onComplete: () -> Void
 
@@ -247,7 +247,7 @@ private struct WelcomePage: View {
 // MARK: - GitHub
 
 private struct ConnectGitHubPage: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
     @State private var isPresentingTokenSheet = false
 
     var body: some View {
@@ -305,7 +305,7 @@ private struct ConnectGitHubPage: View {
 // MARK: - Organization
 
 private struct OrganizationPage: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -351,7 +351,7 @@ private struct OrganizationPage: View {
 // MARK: - Copilot
 
 private struct CopilotPage: View {
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
 
     var body: some View {
         let consent = appModel.selectedOrganizationAISettings?.consent.isEnabled == true
@@ -436,12 +436,7 @@ private struct CopilotPage: View {
         switch runtime {
         case .ready: "Installed and verified."
         case .missing: "A one-time download of GitHub's signed Copilot CLI (about 50 MB), verified before use."
-        case .downloading(let received, let expected):
-            if let expected, expected > 0 {
-                "Downloading… \(Int(Double(received) / Double(expected) * 100))%"
-            } else {
-                "Downloading…"
-            }
+        case .downloading: runtime.downloadPercentage.map { "Downloading… \($0)%" } ?? "Downloading…"
         case .verifying: "Verifying GitHub's signature…"
         case .corrupt: "The installed runtime failed verification. Repair downloads a fresh copy."
         case .unsupported(let reason): reason
@@ -473,7 +468,7 @@ private struct CopilotPage: View {
 
 private struct NotificationsPage: View {
     @Binding var status: UNAuthorizationStatus
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
     @AppStorage(TriagePreferenceKeys.notifyNeedsAction) private var notifyNeedsAction = true
     @AppStorage(TriagePreferenceKeys.notifyFollowUps) private var notifyFollowUps = true
     @AppStorage(TriagePreferenceKeys.showDockBadge) private var showDockBadge = true
@@ -543,9 +538,10 @@ private struct NotificationsPage: View {
 // MARK: - Your Mac
 
 private struct MacPage: View {
-    @EnvironmentObject private var preferences: AppPreferences
+    @Environment(AppPreferences.self) private var preferences
 
     var body: some View {
+        @Bindable var preferences = preferences
         VStack(alignment: .leading, spacing: 14) {
             PageHeader(
                 systemImage: "macwindow",

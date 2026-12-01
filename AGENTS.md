@@ -4,16 +4,37 @@ This file is the repository-wide operating guide for coding agents working on Tr
 
 ## Product state
 
-Triage is a local-first AI-assisted GitHub personal-work triage app. Preserve its Core discovery/store/AI/engine boundaries and native Workspace views.
+Triage is a local-first AI-assisted GitHub personal-work triage app. It deliberately targets macOS 26 only; do not add availability branches or compatibility UI for older systems. Preserve its Core discovery/store/AI/engine boundaries and native Workspace views.
 
 Preserve these baseline invariants:
 
-- Native macOS 26 app built with Swift 6, SwiftUI, and AppKit only where Mac-specific behavior requires it.
-- Local-first and privacy-preserving. Do not add telemetry, analytics, advertising, tracking, or uploaded diagnostics.
-- Universal `arm64` and `x86_64` Developer ID distribution with Hardened Runtime, notarization, and Sparkle update verification.
+- Native macOS 26 app built with Swift 6, SwiftUI, Observation, and AppKit only where Mac-specific behavior requires it.
+- Local-first and privacy-preserving. Work, decisions, rules, topics, instructions, saved searches, and local feedback stay on the Mac in per-account SQLCipher vaults keyed in the Keychain. Do not add telemetry, analytics, advertising, tracking, or uploaded diagnostics.
+- Read-only on GitHub. Triage never comments, approves, merges, or mutates GitHub state.
+- Fail-closed Copilot boundary. Copilot is opt-in per organization and runs only through the authenticated `TriageCopilotXPC` service and `TriageCopilotHelper` Rust binary with fixed prompts (`triage`, `draft`, `suggest_rules`).
+- Universal `arm64` and `x86_64` Developer ID distribution with Hardened Runtime, notarization, and Sparkle EdDSA update verification.
 - Standard Mac windows, menus, Settings, menu-bar behavior, keyboard navigation, accessibility, appearance, and state restoration.
-- Third-party dependencies require a concrete need. Sparkle and the
-  version-locked GRDB/SQLCipher vault are the only baseline dependencies.
+- Third-party dependencies require a concrete need. Sparkle and the version-locked GRDB/SQLCipher vault are the only baseline dependencies.
+
+## Native Mac quality bar
+
+“Native” is a product requirement, not just an implementation language. Triage should feel designed for macOS 26 rather than like a web, mobile, or cross-platform interface placed in a window.
+
+- Prefer current Apple frameworks and system behavior: SwiftUI and Observation (`@Observable`) for interface state, AppKit only where Mac-specific control is needed, and standard system controls, menus, alerts, sheets, popovers, and panels.
+- Use standard Mac structure: real windows and scenes, toolbars, sidebars, split views, lists, native search fields, menus, Settings, context menus, ShareLink, and state restoration.
+- Respect window resizing, compact and expansive layouts, multiple displays, full screen, focus, first-responder behavior, appearance, accent color, increased contrast, and reduced motion.
+- Keyboard use is first-class. Commands need conventional menu placement, discoverable shortcuts, correct enabled state, focus traversal, Escape/Return behavior, and the same result whether invoked from a button, menu item, shortcut, context menu, or accessibility action.
+- Accessibility is part of the control contract. Preserve semantic roles and values, useful grouping and reading order, non-color status cues, and real button semantics rather than pointer-only tap gestures.
+- Do not duplicate the same action or message in one context. Establish one visual primary action and one authoritative presentation of status, progress, validation, errors, and confirmation.
+- Keep workspaces coherent across Briefing, Weekly Review, section lists, saved searches, Focus, menu bar, and Settings.
+
+## Performance and resource discipline
+
+- Keep SwiftUI invalidations narrow with `@Observable` and compact presentation values; avoid recomputing derived collections or sorting inside view bodies or inner comparator loops.
+- Keep database, Keychain, network, and filesystem work off the main actor, and publish UI state on it.
+- Cancel stale asynchronous work when account, organization, selection, search, or shutdown state changes; avoid untracked detached tasks.
+- Prefer event-driven observation (GRDB value observation, `AsyncStream`, system notifications) over polling. Any repeating timer needs a clear cadence, owner, and teardown path.
+- Keep GitHub discovery independent of Copilot availability so saved work and GitHub refreshes never block on Copilot sign-in or model listing.
 
 ## Repository map
 
@@ -31,7 +52,7 @@ Preserve these baseline invariants:
 ## Working in the checkout
 
 - Search before introducing abstractions or dependencies.
-- Keep Swift 6 strict-concurrency checks clean.
+- Keep Swift 6 strict-concurrency checks clean. Avoid `@unchecked Sendable`, detached tasks, or global mutable state unless the safety argument is documented and tested.
 - Prefer current Apple frameworks and system controls.
 - Keep user-facing errors explicit and actionable.
 - Add tests for behavior changes.

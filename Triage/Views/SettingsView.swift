@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 
 struct SettingsView: View {
-    @EnvironmentObject private var navigation: AppNavigationModel
-    @EnvironmentObject private var preferences: AppPreferences
-    @EnvironmentObject private var softwareUpdates: SoftwareUpdateController
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(AppNavigationModel.self) private var navigation
+    @Environment(AppPreferences.self) private var preferences
+    @Environment(SoftwareUpdateController.self) private var softwareUpdates
+    @Environment(TriageAppModel.self) private var appModel
 
     @State private var isPresentingAccountAddition = false
     @State private var isPresentingTokenSheet = false
@@ -14,10 +14,9 @@ struct SettingsView: View {
     @State private var isConfirmingReanalysis = false
 
     var body: some View {
-        TabView(selection: Binding(
-            get: { navigation.settingsCategory },
-            set: { navigation.settingsCategory = $0 }
-        )) {
+        @Bindable var navigation = navigation
+        @Bindable var appModel = appModel
+        TabView(selection: $navigation.settingsCategory) {
             ForEach(SettingsCategory.allCases) { category in
                 page(category)
                     .formStyle(.grouped)
@@ -107,14 +106,15 @@ struct SettingsView: View {
     // MARK: General
 
     private var generalPage: some View {
-        Form {
+        @Bindable var preferences = preferences
+        return Form {
             Section {
                 Toggle("Open at login", isOn: Binding(
                     get: { preferences.launchAtLoginEnabled },
                     set: { preferences.setLaunchAtLogin($0) }
                 ))
                 if let error = preferences.launchAtLoginError {
-                    errorLabel(error)
+                    ErrorText(message: error)
                 }
                 Toggle("Show in menu bar", isOn: $preferences.showMenuBarExtra)
                 Picker("Show on launch", selection: $launchDestination) {
@@ -217,8 +217,7 @@ struct SettingsView: View {
                 }
                 Picker("Morning snoozes return at", selection: $tomorrowHour) {
                     ForEach(6...13, id: \.self) { hour in
-                        Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now)?
-                            .formatted(date: .omitted, time: .shortened) ?? "\(hour):00").tag(hour)
+                        Text(AppPreferences.formattedHour(hour)).tag(hour)
                     }
                 }
             } header: {
@@ -340,10 +339,10 @@ struct SettingsView: View {
             if !appModel.unavailableAccountIDs.isEmpty || !appModel.vaultRecoveryIssues.isEmpty || appModel.connectionError != nil {
                 Section("Needs Attention") {
                     if !appModel.unavailableAccountIDs.isEmpty || !appModel.vaultRecoveryIssues.isEmpty {
-                        errorLabel(appModel.restorationError ?? "Some encrypted local account data needs recovery.")
+                        ErrorText(message: appModel.restorationError ?? "Some encrypted local account data needs recovery.")
                         Button("Try Again") { Task { await appModel.restoreAccounts() } }
                     }
-                    if let error = appModel.connectionError { errorLabel(error) }
+                    if let error = appModel.connectionError { ErrorText(message: error) }
                 }
             }
         }
@@ -378,8 +377,6 @@ struct SettingsView: View {
             .foregroundStyle(.secondary)
     }
 
-    // MARK: Organizations
-
     // MARK: Copilot
 
     private var aiPage: some View {
@@ -408,7 +405,7 @@ struct SettingsView: View {
                         runtimeControls
                     }
                     if let error = appModel.copilotAuthenticationError ?? appModel.copilotRuntimeOperationError {
-                        errorLabel(error)
+                        ErrorText(message: error)
                     }
                 } header: {
                     Text("Copilot")
@@ -464,8 +461,7 @@ struct SettingsView: View {
         switch runtime {
         case .ready: "Installed"
         case .missing: "Not installed"
-        case .downloading(let received, let expected):
-            if let expected, expected > 0 { "Downloading \(Int(Double(received) / Double(expected) * 100))%" } else { "Downloading…" }
+        case .downloading: runtime.downloadPercentage.map { "Downloading \($0)%" } ?? "Downloading…"
         case .verifying: "Verifying…"
         case .corrupt: "Needs repair"
         case .unsupported(let reason): "Unsupported: \(reason)"
@@ -552,10 +548,5 @@ struct SettingsView: View {
                 removalError = "The account and its encrypted local data were not removed. Try again."
             }
         }
-    }
-
-    private func errorLabel(_ message: String) -> some View {
-        Label(message, systemImage: "exclamationmark.triangle.fill")
-            .foregroundStyle(.orange)
     }
 }

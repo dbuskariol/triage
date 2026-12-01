@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
     case general
@@ -38,14 +39,15 @@ enum WorkspaceWindowRestoration {
 
 /// Settings-window navigation. Workspace selection lives in `TriageAppModel`.
 @MainActor
-final class AppNavigationModel: ObservableObject {
+@Observable
+final class AppNavigationModel {
     private static let settingsCategoryKey = "settings.selected-category"
 
-    @Published var settingsCategory: SettingsCategory {
+    var settingsCategory: SettingsCategory {
         didSet { defaults.set(settingsCategory.rawValue, forKey: Self.settingsCategoryKey) }
     }
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .triage) {
         self.defaults = defaults
@@ -56,7 +58,4 @@ final class AppNavigationModel: ObservableObject {
     func openSettings(_ category: SettingsCategory) {
         settingsCategory = category
     }
-
-    /// No per-account navigation state is persisted.
-    func purgeSelectionState(for _: AccountID) {}
 }

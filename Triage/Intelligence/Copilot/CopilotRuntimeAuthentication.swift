@@ -9,6 +9,11 @@ enum CopilotRuntimeStatus: Equatable, Sendable {
     case ready
     case corrupt(String)
     case unsupported(String)
+
+    var downloadPercentage: Int? {
+        guard case .downloading(let received, let expected) = self, let expected, expected > 0 else { return nil }
+        return min(100, max(0, Int(Double(received) / Double(expected) * 100)))
+    }
 }
 
 enum CopilotAuthenticationStatus: Equatable, Sendable {

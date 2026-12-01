@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import OSLog
 
 /// Settings-facing AI state for the selected organization.
@@ -38,63 +39,59 @@ struct WorkspaceRuntime: Sendable {
 /// All GitHub/AI work happens in `TriageEngine`; this type only coordinates
 /// lifecycle and publishes presentation values.
 @MainActor
-final class TriageAppModel: ObservableObject {
+@Observable
+final class TriageAppModel {
     private static let logger = Logger(subsystem: "com.triage.mac", category: "App")
-
-    private enum PreferenceKey {
-        static let selectedAccountID = "workspace.selected-account-id"
-        static let selectedOrganizationID = "workspace.selected-organization-id"
-    }
 
     // MARK: Accounts
 
-    @Published private(set) var accounts: [GitHubAccount] = []
+    private(set) var accounts: [GitHubAccount] = []
     /// Accounts whose vault key is unavailable; removable from Settings only.
-    @Published private(set) var unavailableAccountIDs: Set<AccountID> = []
-    @Published private(set) var vaultRecoveryIssues: [AccountVaultRecoveryIssue] = []
-    @Published private(set) var organizationsByAccount: [AccountID: [GitHubOrganization]] = [:]
-    @Published private(set) var organizationAccessesByAccount: [AccountID: [OrganizationID: OrganizationAccess]] = [:]
-    @Published private(set) var selectedAccountID: AccountID? {
-        didSet { defaults.set(selectedAccountID?.rawValue, forKey: PreferenceKey.selectedAccountID) }
+    private(set) var unavailableAccountIDs: Set<AccountID> = []
+    private(set) var vaultRecoveryIssues: [AccountVaultRecoveryIssue] = []
+    private(set) var organizationsByAccount: [AccountID: [GitHubOrganization]] = [:]
+    private(set) var organizationAccessesByAccount: [AccountID: [OrganizationID: OrganizationAccess]] = [:]
+    private(set) var selectedAccountID: AccountID? {
+        didSet { defaults.set(selectedAccountID?.rawValue, forKey: TriagePreferenceKeys.selectedAccountID) }
     }
-    @Published private(set) var selectedOrganizationID: OrganizationID? {
+    private(set) var selectedOrganizationID: OrganizationID? {
         didSet {
-            defaults.set(selectedOrganizationID?.rawValue, forKey: PreferenceKey.selectedOrganizationID)
+            defaults.set(selectedOrganizationID?.rawValue, forKey: TriagePreferenceKeys.selectedOrganizationID)
             savedSearches = []
             if case .savedSearch = destination { destination = .section(.inbox) }
         }
     }
-    @Published private(set) var connectionError: String?
-    @Published private(set) var credentialActionNotice: String?
-    @Published private(set) var isConnecting = false
-    @Published private(set) var isRestoringAccounts = false
-    @Published private(set) var hasRestoredAccounts = false
-    @Published private(set) var restorationError: String?
-    @Published private(set) var accountsBeingRemoved: Set<AccountID> = []
+    private(set) var connectionError: String?
+    private(set) var credentialActionNotice: String?
+    private(set) var isConnecting = false
+    private(set) var isRestoringAccounts = false
+    private(set) var hasRestoredAccounts = false
+    private(set) var restorationError: String?
+    private(set) var accountsBeingRemoved: Set<AccountID> = []
     /// The account whose personal access token Settings is asking to replace.
-    @Published var tokenReplacementAccount: GitHubAccount?
+    var tokenReplacementAccount: GitHubAccount?
 
     // MARK: Workspace
 
-    @Published private(set) var presentation = WorkspacePresentation.empty
+    private(set) var presentation = WorkspacePresentation.empty
     /// The selected organization's triage rules and instructions.
-    @Published private(set) var rules = TriageRules.empty
-    @Published private(set) var rulesError: String?
+    private(set) var rules = TriageRules.empty
+    private(set) var rulesError: String?
     /// The rule editor started from an item, if open.
-    @Published var ruleDraft: RuleDraft?
+    var ruleDraft: RuleDraft?
     /// The item whose recommendation the user said is not right, if that sheet is open.
-    @Published var correctionEntry: TriageEntry? {
+    var correctionEntry: TriageEntry? {
         didSet { if let correctionEntry { recordFeedback([.item(.notRight, correctionEntry, viewer: viewerLogin, at: .now)]) } }
     }
     /// Feedback events kept for rule suggestions in the selected organization.
-    @Published private(set) var feedbackCount = 0
+    private(set) var feedbackCount = 0
     /// Groups of work the user keeps setting aside, found locally.
-    @Published private(set) var suggestionCandidates: [RuleSuggestionCandidate] = []
-    @Published private(set) var suggestions = SuggestionsState.idle
-    private var lastIgnoredScan = Date.distantPast
+    private(set) var suggestionCandidates: [RuleSuggestionCandidate] = []
+    private(set) var suggestions = SuggestionsState.idle
+    @ObservationIgnored private var lastIgnoredScan = Date.distantPast
     /// Local status changes shown immediately, before the store confirms them.
-    private var optimistic = OptimisticChanges()
-    @Published var destination = WorkspaceDestination.section(.inbox) {
+    @ObservationIgnored private var optimistic = OptimisticChanges()
+    var destination = WorkspaceDestination.section(.inbox) {
         didSet {
             defaults.set(destination.storageValue, forKey: TriagePreferenceKeys.lastDestination)
             guard destination != oldValue, !isTraversingHistory else { return }
@@ -104,21 +101,21 @@ final class TriageAppModel: ObservableObject {
         }
     }
     /// Finder-style Back and Forward through destinations.
-    @Published private(set) var backHistory: [NavigationPoint] = []
-    @Published private(set) var forwardHistory: [NavigationPoint] = []
-    private var isTraversingHistory = false
+    private(set) var backHistory: [NavigationPoint] = []
+    private(set) var forwardHistory: [NavigationPoint] = []
+    @ObservationIgnored private var isTraversingHistory = false
     /// The item whose reply is being drafted, if the drafter is open.
-    @Published var draftEntry: TriageEntry?
+    var draftEntry: TriageEntry?
     /// A notification target waiting for its work to load.
-    private var pendingTarget: AttentionTarget?
+    @ObservationIgnored private var pendingTarget: AttentionTarget?
     /// Items being worked through in Focus, if Focus is on.
-    @Published var focusQueue: [GitHubNodeID]?
+    var focusQueue: [GitHubNodeID]?
     /// The selected organization's saved searches, shown in the sidebar.
-    @Published private(set) var savedSearches: [SavedSearch] = []
+    private(set) var savedSearches: [SavedSearch] = []
     /// The saved search to reopen at launch, once saved searches load.
-    private var pendingSavedSearchID: UUID?
+    @ObservationIgnored private var pendingSavedSearchID: UUID?
     /// The selected rows. ⌘-click, ⇧-click, and ⌘A select several.
-    @Published var selection: Set<GitHubNodeID> = []
+    var selection: Set<GitHubNodeID> = []
 
     /// The one selected item, or nil when none or several are selected.
     var selectedEntryID: GitHubNodeID? {
@@ -126,48 +123,49 @@ final class TriageAppModel: ObservableObject {
         set { selection = newValue.map { [$0] } ?? [] }
     }
     /// Toolbar search; filters the list in place.
-    @Published var search = WorkspaceSearch()
-    @Published var doneFilter = DoneFilter.all
+    var search = WorkspaceSearch()
+    var doneFilter = DoneFilter.all
     /// Incremented by Edit ▸ Find (⌘F) to focus the search field.
-    @Published var searchFocusRequest = 0
+    var searchFocusRequest = 0
 
     // MARK: Copilot
 
-    @Published private(set) var organizationAISettingsByAccount: [AccountID: [OrganizationID: OrganizationAISettingsState]] = [:]
-    @Published private(set) var selectedCopilotAuthorizationState: CopilotAccountAuthorizationState = .unavailable
-    @Published private(set) var copilotAuthenticationError: String?
-    @Published private(set) var copilotRuntimeOperationError: String?
-    @Published private(set) var isCopilotRuntimeOperationInProgress = false
-    @Published private(set) var isCopilotAuthenticationInProgress = false
+    private(set) var organizationAISettingsByAccount: [AccountID: [OrganizationID: OrganizationAISettingsState]] = [:]
+    private(set) var selectedCopilotAuthorizationState: CopilotAccountAuthorizationState = .unavailable
+    private(set) var copilotAuthenticationError: String?
+    private(set) var copilotRuntimeOperationError: String?
+    private(set) var isCopilotRuntimeOperationInProgress = false
+    private(set) var isCopilotAuthenticationInProgress = false
 
     /// Opens Settings at a category; installed by the window scene.
-    var openSettings: ((SettingsCategory) -> Void)?
+    @ObservationIgnored var openSettings: ((SettingsCategory) -> Void)?
     /// Brings the main window forward; installed by the window scene.
-    var openMainWindow: (() -> Void)?
+    @ObservationIgnored var openMainWindow: (() -> Void)?
     /// Receives each new presentation (notifications and the Dock badge);
     /// installed by the application delegate, never in tests.
-    var onPresentationChange: ((WorkspacePresentation, OrganizationID?) -> Void)?
+    @ObservationIgnored var onPresentationChange: ((WorkspacePresentation, OrganizationID?) -> Void)?
 
-    private let dependencies: TriageApplicationDependencies
-    private let defaults: UserDefaults
-    private let oauthAuthorizer = GitHubOAuthAuthorizer()
-    private var runtime: (scope: WorkspaceScope, value: WorkspaceRuntime)?
-    private var workspaceTask: Task<Void, Never>?
-    private var observationTasks: [Task<Void, Never>] = []
-    private var entries: [TriageEntry] = []
-    private var status = TriageStatus.initial
-    private var modelsByScope: [WorkspaceScope: [CopilotModel]] = [:]
-    private var copilotRestoreAttempted: Set<WorkspaceScope> = []
-    private var copilotRuntimeOperationTask: Task<Void, Never>?
-    private var copilotRuntimeStateTask: Task<Void, Never>?
-    private var copilotAuthenticationTask: Task<Void, Never>?
-    private var isShuttingDown = false
+    @ObservationIgnored private let dependencies: TriageApplicationDependencies
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let oauthAuthorizer = GitHubOAuthAuthorizer()
+    @ObservationIgnored private var runtime: (scope: WorkspaceScope, value: WorkspaceRuntime)?
+    @ObservationIgnored private var workspaceTask: Task<Void, Never>?
+    @ObservationIgnored private var observationTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var suggestionsTask: Task<Void, Never>?
+    @ObservationIgnored private var entries: [TriageEntry] = []
+    @ObservationIgnored private var status = TriageStatus.initial
+    @ObservationIgnored private var modelsByScope: [WorkspaceScope: [CopilotModel]] = [:]
+    @ObservationIgnored private var copilotRestoreAttempted: Set<WorkspaceScope> = []
+    @ObservationIgnored private var copilotRuntimeOperationTask: Task<Void, Never>?
+    @ObservationIgnored private var copilotRuntimeStateTask: Task<Void, Never>?
+    @ObservationIgnored private var copilotAuthenticationTask: Task<Void, Never>?
+    @ObservationIgnored private var isShuttingDown = false
 
     init(dependencies: TriageApplicationDependencies, defaults: UserDefaults = .triage) {
         self.dependencies = dependencies
         self.defaults = defaults
-        selectedAccountID = defaults.string(forKey: PreferenceKey.selectedAccountID).flatMap(AccountID.init(rawValue:))
-        selectedOrganizationID = defaults.string(forKey: PreferenceKey.selectedOrganizationID)
+        selectedAccountID = defaults.string(forKey: TriagePreferenceKeys.selectedAccountID).flatMap(AccountID.init(rawValue:))
+        selectedOrganizationID = defaults.string(forKey: TriagePreferenceKeys.selectedOrganizationID)
             .flatMap(OrganizationID.init(rawValue:))
         let launch = defaults.string(forKey: TriagePreferenceKeys.launchDestination).flatMap(LaunchDestination.init) ?? .inbox
         let lastViewed = defaults.string(forKey: TriagePreferenceKeys.lastDestination)
@@ -204,11 +202,12 @@ final class TriageAppModel: ObservableObject {
     /// Every selected entry, in list order.
     var selectedEntries: [TriageEntry] {
         guard !selection.isEmpty else { return [] }
+        let order = Dictionary(
+            visibleEntries.enumerated().map { ($0.element.id, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
         return presentation.allEntries.filter { selection.contains($0.id) }
-            .sorted { lhs, rhs in
-                let order = visibleEntries.map(\.id)
-                return (order.firstIndex(of: lhs.id) ?? .max) < (order.firstIndex(of: rhs.id) ?? .max)
-            }
+            .sorted { (order[$0.id] ?? .max) < (order[$1.id] ?? .max) }
     }
 
     var selectedScope: WorkspaceScope? {
@@ -339,10 +338,14 @@ final class TriageAppModel: ObservableObject {
     private func deactivateWorkspace() async {
         observationTasks.forEach { $0.cancel() }
         observationTasks = []
+        suggestionsTask?.cancel()
+        suggestionsTask = nil
         if let engine = runtime?.value.engine { await engine.stop() }
         runtime = nil
         rules = .empty
         feedbackCount = 0
+        suggestionCandidates = []
+        suggestions = .idle
         optimistic = OptimisticChanges()
         entries = []
         status = .initial
@@ -476,7 +479,6 @@ final class TriageAppModel: ObservableObject {
         if selectedAccountID == accountID { await deactivateWorkspace() }
         await dependencies.copilotRuntimeAuthorization.disconnect(accountID: accountID)
         try await dependencies.accountSession.removeAccount(accountID)
-        dependencies.purgeAccountNavigationState(accountID)
         accounts.removeAll { $0.id == accountID }
         unavailableAccountIDs.remove(accountID)
         vaultRecoveryIssues.removeAll { $0.accountID == accountID }
@@ -693,7 +695,7 @@ final class TriageAppModel: ObservableObject {
         case is PersonalAccessTokenError:
             "Enter a supported fine-grained or classic GitHub personal access token."
         case let error as AccountConnectionError:
-            error.recoveryDescription ?? "Triage couldn't validate this GitHub account. Check its access and try again."
+            error.recoveryDescription
         case let error as AccountCredentialReplacementError:
             error.recoveryDescription
         case let error as GitHubFailure where error.kind == .unauthorized:
@@ -966,14 +968,18 @@ extension TriageAppModel {
         }
         suggestions = .loading
         let candidates = suggestionCandidates, rules = rules, scope = runtime.scope
-        Task {
+        suggestionsTask?.cancel()
+        suggestionsTask = Task { [weak self] in
+            guard let self else { return }
             do {
                 let result = try await dependencies.suggestRules(scope, candidates, rules)
-                guard self.runtime?.scope == scope else { return }
+                guard !Task.isCancelled, self.runtime?.scope == scope else { return }
                 suggestions = .loaded(RuleSuggestion.validated(
                     result.suggestions, candidates: result.candidates, rules: self.rules,
                     entries: presentation.allEntries, viewer: scope.viewerLogin
                 ))
+            } catch is CancellationError {
+                return
             } catch let error as any TriageAvailabilityError {
                 suggestions = .failed(error.userMessage)
             } catch {
@@ -1196,8 +1202,6 @@ extension TriageAppModel: WorkspaceActions {
         saveRules(updated)
     }
 
-    /// Applies the change instantly, moves selection to the next item in the
-    /// list (or the previous one at the end), then saves in the background.
     /// The first time an organization's work loads: the Inbox needs you, so
     /// it starts unread; the backlog in every other section starts read.
     private func takeReadBaselineIfNeeded(scope: WorkspaceScope) {

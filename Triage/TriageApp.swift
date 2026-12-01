@@ -60,26 +60,26 @@ private final class TriageApplicationDelegate: NSObject, NSApplicationDelegate {
 @main
 struct TriageApp: App {
     @NSApplicationDelegateAdaptor(TriageApplicationDelegate.self) private var appDelegate
-    @StateObject private var navigation: AppNavigationModel
-    @StateObject private var appModel: TriageAppModel
-    @StateObject private var preferences: AppPreferences
-    @StateObject private var softwareUpdates: SoftwareUpdateController
+    @State private var navigation: AppNavigationModel
+    @State private var appModel: TriageAppModel
+    @State private var preferences: AppPreferences
+    @State private var softwareUpdates: SoftwareUpdateController
     #if DEBUG
     private let uiTestFixture: TriageUITestFixture?
     #endif
 
     init() {
         let navigation = AppNavigationModel()
-        _navigation = StateObject(wrappedValue: navigation)
-        _preferences = StateObject(wrappedValue: AppPreferences())
+        _navigation = State(initialValue: navigation)
+        _preferences = State(initialValue: AppPreferences())
         #if DEBUG
         if let launch = TriageUITestFixtureLaunch.current {
             do {
                 let fixture = try TriageUITestFixture(launch: launch)
                 uiTestFixture = fixture
                 let dependencies = try fixture.dependencies()
-                _appModel = StateObject(wrappedValue: TriageAppModel(dependencies: dependencies))
-                _softwareUpdates = StateObject(wrappedValue: SoftwareUpdateController(startingUpdater: false))
+                _appModel = State(initialValue: TriageAppModel(dependencies: dependencies))
+                _softwareUpdates = State(initialValue: SoftwareUpdateController(startingUpdater: false))
             } catch {
                 fatalError("Triage could not create its UI-test fixture workspace.")
             }
@@ -87,7 +87,7 @@ struct TriageApp: App {
         }
         uiTestFixture = nil
         #endif
-        _softwareUpdates = StateObject(wrappedValue: SoftwareUpdateController())
+        _softwareUpdates = State(initialValue: SoftwareUpdateController())
         do {
             let fileManager = FileManager.default
             let composition = TriageProductionComposition(
@@ -100,11 +100,7 @@ struct TriageApp: App {
                     for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
                 )
             )
-            _appModel = StateObject(wrappedValue: TriageAppModel(
-                dependencies: composition.dependencies(
-                    purgeAccountNavigationState: { navigation.purgeSelectionState(for: $0) }
-                )
-            ))
+            _appModel = State(initialValue: TriageAppModel(dependencies: composition.dependencies()))
         } catch {
             fatalError("Triage could not construct its local encrypted workspace.")
         }
@@ -113,10 +109,10 @@ struct TriageApp: App {
     var body: some Scene {
         Window("Triage", id: WorkspaceWindowRestoration.mainWindowFrameIdentifier) {
             RootView()
-                .environmentObject(appModel)
-                .environmentObject(navigation)
-                .environmentObject(preferences)
-                .environmentObject(softwareUpdates)
+                .environment(appModel)
+                .environment(navigation)
+                .environment(preferences)
+                .environment(softwareUpdates)
                 .frame(minWidth: 940, minHeight: 620)
                 .defaultAppStorage(.triage)
                 .task {
@@ -139,8 +135,8 @@ struct TriageApp: App {
 
         MenuBarExtra(isInserted: menuBarExtraInsertion) {
             MenuBarView()
-                .environmentObject(appModel)
-                .environmentObject(navigation)
+                .environment(appModel)
+                .environment(navigation)
                 .defaultAppStorage(.triage)
         } label: {
             Label("Triage", systemImage: "square.stack.3d.up")
@@ -149,10 +145,10 @@ struct TriageApp: App {
 
         Settings {
             SettingsView()
-                .environmentObject(appModel)
-                .environmentObject(navigation)
-                .environmentObject(preferences)
-                .environmentObject(softwareUpdates)
+                .environment(appModel)
+                .environment(navigation)
+                .environment(preferences)
+                .environment(softwareUpdates)
                 .defaultAppStorage(.triage)
         }
     }

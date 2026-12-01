@@ -4,7 +4,8 @@ import SwiftUI
 struct MenuBarView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
-    @EnvironmentObject private var appModel: TriageAppModel
+    @Environment(TriageAppModel.self) private var appModel
+    @Environment(AppNavigationModel.self) private var navigation
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -24,8 +25,7 @@ struct MenuBarView: View {
             } else {
                 ForEach(inboxEntries) { entry in
                     Button {
-                        appModel.destination = .section(.inbox)
-                        appModel.selectedEntryID = entry.id
+                        appModel.show(entry)
                         openMainWindow()
                     } label: {
                         HStack(spacing: 8) {
@@ -52,9 +52,9 @@ struct MenuBarView: View {
                 appModel.refreshNow()
             }
             Button("Settings…") {
-                appModel.openSettings?(.general)
+                navigation.openSettings(.general)
                 openSettings()
-                NSApp.activate(ignoringOtherApps: true)
+                NSApp.activate()
             }
             Divider()
             Button("Quit Triage") {
@@ -80,6 +80,6 @@ struct MenuBarView: View {
 
     private func openMainWindow() {
         openWindow(id: WorkspaceWindowRestoration.mainWindowFrameIdentifier)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 }

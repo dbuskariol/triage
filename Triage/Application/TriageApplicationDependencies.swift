@@ -34,8 +34,6 @@ extension AccountSessionServing {
     }
 }
 
-typealias AccountNavigationStatePurging = @MainActor @Sendable (AccountID) -> Void
-
 /// Removes presentation state that must not survive an interrupted account
 /// deletion. Account-session recovery invokes this only after the deletion
 /// journal has completed crypto-erasure and before it returns a restoration
@@ -50,25 +48,11 @@ struct NoopAccountDeletionRecoveryStatePurger: AccountDeletionRecoveryStatePurgi
 
 /// Production cleanup for state stored outside an encrypted account vault.
 /// The account and organization defaults form one selection, so clearing the
-/// deleted account also clears its paired organization. Work-item selection
-/// and history remain owned by `AppNavigationModel` and are removed through
-/// its injected account-scoped purge operation.
+/// deleted account also clears its paired organization.
 struct AccountDeletionRecoveryStatePurger: AccountDeletionRecoveryStatePurging {
-    private enum PreferenceKey {
-        static let selectedAccountID = "workspace.selected-account-id"
-        static let selectedOrganizationID = "workspace.selected-organization-id"
-    }
-
-    private let purgeAccountNavigationState: AccountNavigationStatePurging
-
-    init(purgeAccountNavigationState: @escaping AccountNavigationStatePurging) {
-        self.purgeAccountNavigationState = purgeAccountNavigationState
-    }
-
     func purgeRecoveredDeletedAccountState(for accountID: AccountID) async {
         await MainActor.run {
             Self.purgeSelectedAccountAndOrganization(for: accountID)
-            purgeAccountNavigationState(accountID)
         }
     }
 
@@ -77,11 +61,11 @@ struct AccountDeletionRecoveryStatePurger: AccountDeletionRecoveryStatePurging {
         for accountID: AccountID,
         defaults: UserDefaults = .triage
     ) {
-        guard defaults.string(forKey: PreferenceKey.selectedAccountID) == accountID.rawValue else {
+        guard defaults.string(forKey: TriagePreferenceKeys.selectedAccountID) == accountID.rawValue else {
             return
         }
-        defaults.removeObject(forKey: PreferenceKey.selectedAccountID)
-        defaults.removeObject(forKey: PreferenceKey.selectedOrganizationID)
+        defaults.removeObject(forKey: TriagePreferenceKeys.selectedAccountID)
+        defaults.removeObject(forKey: TriagePreferenceKeys.selectedOrganizationID)
     }
 }
 
@@ -93,7 +77,6 @@ struct TriageApplicationDependencies: Sendable {
     /// Saves consent with the triage model and the reply model (`nil` = same as triage).
     let saveConsent: @Sendable (WorkspaceScope, _ isEnabled: Bool, _ triage: CopilotModelChoice, _ reply: CopilotModelChoice?) async throws -> Void
     let makeWorkspace: @Sendable (WorkspaceScope) async throws -> WorkspaceRuntime
-    var purgeAccountNavigationState: AccountNavigationStatePurging = { _ in }
     /// Drafts a reply for an item: (scope, item, goal, writing style).
     var draftReply: @Sendable (WorkspaceScope, PersonalWorkItem, String?, String?) async throws -> String = { _, _, _, _ in
         throw TriageDecisionError.runtimeUnavailable
