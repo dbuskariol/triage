@@ -19,4 +19,5 @@ jobs:
       app-name: Triage
       scheme: Triage
       bundle-id: com.triage.mac
+      pre-build-command: "rustup target add aarch64-apple-darwin x86_64-apple-darwin && cargo fetch --locked --manifest-path TriageCopilotHelper/Cargo.toml"
     secrets: inherit
